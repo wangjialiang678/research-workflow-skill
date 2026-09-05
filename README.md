@@ -105,6 +105,8 @@
 │               └── W6-literature.md
 ├── docs/
 │   ├── user-guide.md
+│   ├── search-sources-setup.md        # 接入豆包搜索/CimiData/Exa/Brave/Tavily · 方法文档（给 AI 看）
+│   ├── search-sources-user-guide.md   # 接入搜索与内容源 · 用户指南（Why/How，给用户看）
 │   ├── self-audit-2026-04-19.md
 │   └── origins/
 ├── archive/
@@ -178,7 +180,7 @@ cp -R src/skills/research ~/.agents/skills/research
 - Agent Skills 支持。
 - 子代理能力，用于 L2/L3 调研。
 - `gh` CLI，用于 GitHub 项目搜索和仓库元数据查询。
-- 搜索工具，例如 Tavily、Exa、Brave Search、Baidu MCP。
+- 搜索工具，例如 Tavily、Exa、Brave Search、Baidu MCP。**豆包搜索（火山引擎官方，中文优先）、CimiData（微信公众号）等五类源的分步接入方法（含"Agent 自动配置 → 用户注册/付费 → Agent 收尾验证"的交接流程）见 [docs/search-sources-setup.md](docs/search-sources-setup.md)**，用户侧说明见 [docs/search-sources-user-guide.md](docs/search-sources-user-guide.md)。
 - 官方文档工具，例如 Context7、GitMCP、WebFetch。
 - 浏览器或网页抓取工具，例如 Playwright、Scrapling、camoufox。
 - 学术搜索能力，例如 arXiv、Semantic Scholar、Connected Papers。
