@@ -102,20 +102,6 @@ def _json_or_text(t: str):
 
 
 # ── 各源的取数实现 ─────────────────────────────────────────────────────────
-def fetch_redfox_wechat(q: str, limit: int) -> list[dict]:
-    k = load_key("REDFOX_API_KEY")
-    if not k:
-        raise RuntimeError("缺 REDFOX_API_KEY")
-    resp = mcp_call("https://mcp.redfox.hk/gongzhonghao/mcp",
-                    {"REDFOX_API_KEY": k},
-                    "wechat_search_articles", {"keyword": q, "offset": 0})
-    data = _json_or_text(_mcp_text(resp))
-    out = []
-    for it in (data.get("list") if isinstance(data, dict) else []) or []:
-        out.append({"title": it.get("title"), "author": it.get("author"),
-                    "time": it.get("publishTime"), "url": it.get("workUrl"),
-                    "reads": it.get("readCount")})
-    return out[:limit]
 
 
 def fetch_redfox_xhs(q: str, limit: int) -> list[dict]:
@@ -218,16 +204,16 @@ def fetch_tavily(q: str, limit: int) -> list[dict]:
 
 # ── 源链：顺序即优先级。首选通了就不再调后面的 ──────────────────────────────
 CHAINS = {
-    # 实测（2026-12-01，同一 query「AI 模拟面试」）：CimiData 一次 36 条、含深度媒体与
-    # 实测横评，质量最高；DataXAPI 5 条能捞到技术号；红狐偏机构推广文。CimiData 只能走
-    # MCP，脚本调不到，所以这里从 DataXAPI 起。
-    "wechat": [("dataxapi", fetch_dataxapi_wechat), ("redfox", fetch_redfox_wechat)],
+    # 实测（2026-12-01）：CimiData 一次 36 条、含深度媒体与横评，质量最高；DataXAPI 能捞到
+    # 技术号；红狐（redfox）返回的基本是机构招生广告，阅读数 7–279，**已拉黑**，不进链。
+    # CimiData 只能走 MCP，脚本调不到，所以这里从 DataXAPI 起。
+    "wechat": [("dataxapi", fetch_dataxapi_wechat)],
     "xhs":    [("dataxapi", fetch_dataxapi_xhs), ("redfox", fetch_redfox_xhs)],
     "douyin": [("dataxapi", fetch_dataxapi_douyin)],
     "en":     [("exa", fetch_exa), ("tavily", fetch_tavily)],
 }
 NOTES = {
-    "wechat": "CimiData 质量最高（一次 36 条、有深度媒体与横评）但只能走 MCP；本脚本从 DataXAPI 起，是兜底路径",
+    "wechat": "CimiData 质量最高（一次 36 条、有深度媒体与横评）但只能走 MCP；红狐公众号已拉黑（招生广告为主）",
     "xhs": "先 DataXAPI（可按时间与排序筛、失败不扣费），红狐兜底",
     "douyin": "目前只有 DataXAPI 能按关键词搜（红狐需先知道账号）",
     "en": "Exa 擅长按意思找，Tavily 擅长取正文；按需二选一，不要都调",
