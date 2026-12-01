@@ -1,7 +1,7 @@
 ---
 name: research
 description: 调研工作流引擎，跨 Agent 客户端通用。自动判断调研深度（L1 快查 / L2 单子代理 / L3 多子代理并行）与调研场景（W1-W6），按模板执行，多路结论冲突时强制回一手来源复核。当任务涉及技术选型、方案对比、可行性评估、寻找现成工具或竞品、查领域现状与新版本时触发。用户说「帮我查一下」「有没有现成的」「哪个更好」「别人怎么做的」也触发。不适用：单点事实问答（查一个版本号、一个 URL）直接用检索回答；写代码与调试切研发模式。
-version: "2.1.0"
+version: "2.2.0"
 homepage: https://github.com/wangjialiang678/research-workflow-skill
 ---
 
@@ -38,7 +38,7 @@ homepage: https://github.com/wangjialiang678/research-workflow-skill
 
 **MCP 工具名各客户端前缀不同**（WorkBuddy / Claude Code 是 `mcp__<server>__<tool>`）。下文只说 server 名和用途，具体工具名用你客户端的方式查。
 
-> 装完跑一次自检：`python3 scripts/check_sources.py`。它扫各客户端的 MCP 配置，告诉你哪些源已就绪、缺什么。只查配置，不查额度。
+> 自检：`python3 scripts/check_sources.py` 看全部源；`--for W2` 只看某个场景的起手源。它扫各客户端的 MCP 配置，只查配置存在与否，不查额度。
 >
 > 社媒源（DataXAPI、红狐）只有做用户洞察、竞品口碑、热点判断时才需要，不是必装。没有它们照样能跑 W1/W3/W6；W2 会缺掉「人在原帖和评论里怎么说的」这一整块，必须在报告里写明。
 
@@ -72,6 +72,19 @@ homepage: https://github.com/wangjialiang678/research-workflow-skill
 
 **场景**：按意图选 W1-W6（方案发现 / 用户洞察 / 技术评估 / 最佳实践 / 知识扩展 / 文献研究）。组合调研时每个工作流一个子代理。
 
+**选源**（L2/L3 必做，两步）：
+
+```bash
+python3 scripts/check_sources.py --for W{N}
+```
+
+它按场景给出**起手源**（通常 3 个）和各自的就绪状态。选源规则见 `references/source-routing.md`，四条硬约束：
+
+1. **默认 3 个源起手，不够再加一个。不要一次铺满八个。** 超过 4 个之后新增内容大半是重复，成本和耗时线性涨，判断质量基本不涨。
+2. **先用有免费额度的，再开按次计费的。** 中文资讯先豆包（每月 500 次），不要先开红狐；抓正文先 Tavily（每月 1000 次），不要先开 CimiData。
+3. **社媒源只在问题涉及「人怎么想、怎么说」时才开。** 查「有哪些玩家」不用 DataXAPI，查「用户为什么不买」才用。
+4. **组合场景不要把两组的源并起来全调。** 取并集后压到 4 个以内，重复的（Exa / Tavily）合并。
+
 **澄清**：功能边界、技术路线、偏好有不确定性时问 2-3 个问题。L1 或需求已清晰则跳过。
 
 ---
@@ -83,9 +96,12 @@ homepage: https://github.com/wangjialiang678/research-workflow-skill
 - 级别: L{1|2|3}
 - 工作流: W{N} {名称}
 - 验证深度: {🔴|🟡|🟢}　时效性: {🔥|📅|📚}
-- 工具: {实际会用的检索通道}
+- 本批源: {这一批用哪几个，各自的用途}
+- 未开: {这一批不用的源，以及为什么不用}
 - 执行方式: {主线程快查 | 单个子代理 | N 个并行子代理}
 ```
+
+「未开」那一行不是形式。写上它，下次回头看就知道当时为什么省了这笔；不写，就容易每次都全开一遍。
 
 L1 简化成一行：`[RESEARCH L1] 主线程快查，使用 {工具}`
 
@@ -203,6 +219,7 @@ L1 简化成一行：`[RESEARCH L1] 主线程快查，使用 {工具}`
 | `contexts/research.md` | 判断分级与场景映射 |
 | `workflows/W1-W6.md` | 选中场景后读对应那一份，按需，不要一次全读 |
 | `agents/researcher.md` | 派子代理前，整段抄进 prompt |
+| `references/source-routing.md` | Step 3 选源时（按场景选最少够用的源、成本分级、什么时候停） |
 | `references/output-templates.md` | Step 8 交付前 |
 | `references/agent-env.md` | 要确认本机有哪些工具、或排查工具调不通 |
 | `references/github-verify.md` | 要在 GitHub 上筛项目、核实 star / license / 维护状态 |

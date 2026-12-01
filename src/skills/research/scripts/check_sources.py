@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -98,6 +99,42 @@ SOURCES = [
         "why": "国内 8 站热榜聚合、公众号 10w+ 与原创爆款榜、11 个平台的内容与账号搜索，国内直连",
     },
 ]
+
+
+# 场景 → 起手源。来自 references/source-routing.md。
+# 只列「最少够用」的源，不是全部；gh / WebSearch / WebFetch 不是 MCP，单独标注。
+SCENARIOS = {
+    "W1": (
+        "方案发现：有没有现成工具 / 开源项目",
+        ["gh", "exa", "doubao-search"],
+        "GitHub 查存量（gh CLI，非 MCP）、Exa 按语义找换了说法的项目、豆包补中文方案",
+    ),
+    "W2": (
+        "用户洞察：用户在抱怨什么",
+        ["dataxapi", "redfox", "doubao-search"],
+        "评论只在社媒里（DataXAPI）、话题热度看热榜（红狐）、公开报道用豆包",
+    ),
+    "W3": (
+        "技术评估：能不能实现",
+        ["exa", "tavily"],
+        "Exa 语义找实现、Tavily 抓正文、官方文档用 WebFetch（非 MCP）",
+    ),
+    "W4": (
+        "最佳实践：别人怎么做",
+        ["doubao-search", "cimidata", "exa"],
+        "中文实践多在公众号（CimiData）、英文方法论在博客与文档（Exa）、豆包补资讯",
+    ),
+    "W5": (
+        "知识扩展：最近有什么新东西",
+        ["doubao-search", "exa", "redfox"],
+        "中文时效靠豆包、英文前沿靠 Exa、想判断真在火就加热榜",
+    ),
+    "W6": (
+        "文献研究：学术上怎么看",
+        ["exa"],
+        "语义检索命中率高于关键词；论文库需另行接入",
+    ),
+}
 
 MCP_CONFIG_PATHS = [
     # 常见客户端。装在哪由客户端决定，这里穷举已知默认位置，
@@ -266,12 +303,55 @@ def main():
         metavar="PATH",
         help="额外的 MCP 配置文件路径（可重复）。配置在非默认位置时用，如 --config ./mcp.json",
     )
+    ap.add_argument(
+        "--for",
+        dest="scenario",
+        default=None,
+        metavar="W1-W6",
+        help="只看某个调研场景的起手源。如 --for W2 用户洞察该配哪几个",
+    )
     args = ap.parse_args()
 
     for extra in args.config:
         MCP_CONFIG_PATHS.append((Path(extra).name, extra))
 
     results, gaps, missing_caps = evaluate(args.need)
+
+    if args.scenario:
+        code = args.scenario.upper()
+        if code not in SCENARIOS:
+            print(f"未知场景 {args.scenario}，可选：" + " / ".join(SCENARIOS))
+            return 2
+        title, keys, note = SCENARIOS[code]
+        by_key = {r["key"]: r for r in results}
+        print(f"{code} {title}")
+        print("=" * 46)
+        print(f"起手 {len(keys)} 个源（不是全部，按需再加）\n")
+        missing = []
+        for k in keys:
+            if k == "gh":
+                ok = shutil.which("gh") is not None
+                print(f"  {'✓' if ok else '✗'} gh CLI —— 命令行工具，不是 MCP")
+                if not ok:
+                    missing.append("gh")
+                continue
+            r = by_key.get(k)
+            if not r:
+                print(f"  ? {k}{'':<20}未定义")
+                continue
+            mark = {"ready": "✓", "key_only": "~", "disabled": "~"}.get(r["state"], "✗")
+            label = {"ready": "已就绪", "key_only": "有 Key 但未接 MCP",
+                     "disabled": "已配置但被禁用"}.get(r["state"], "未配置")
+            print(f"  {mark} {r['name']} —— {label}")
+            if r["state"] != "ready":
+                missing.append(r["name"])
+        print(f"\n说明：{note}")
+        if missing:
+            print(f"缺：{'、'.join(missing)}")
+            print("→ 缺源时按 source-routing.md 的降级路径走，并在报告里标注覆盖局限")
+        else:
+            print("→ 起手源齐了，可以开工。不够再加一个，别铺满。")
+        return 0
     ready = [r for r in results if r["state"] == "ready"]
     untethered = [r for r in results if r["state"] == "key_only"]
     off_list = [r for r in results if r["state"] == "disabled"]

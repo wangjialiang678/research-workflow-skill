@@ -162,6 +162,12 @@ python3 <技能目录>/research/scripts/check_sources.py
 3. **DataXAPI** —— 做用户洞察、竞品口碑、热点判断时才需要（W2 类调研没有它基本做不了）
 4. 红狐、Brave —— 按需，前者补热榜，后者要外币卡
 
+**不用每次都全开。** 按场景选最少的几个就够，规则见 [`source-routing.md`](src/skills/research/references/source-routing.md)，或直接问脚本：
+
+```bash
+python3 scripts/check_sources.py --for W2   # 用户洞察该配哪几个
+```
+
 前两步不装也能跑，只是覆盖窄。**第 3 步是「人在社交平台上怎么说的」的唯一来源**，通用搜索拿不到这类内容：用户不会在博客里写「我今天吐槽了某产品」，那种话只在小红书和抖音评论区里。
 
 细节见：
