@@ -85,7 +85,7 @@
 ## 持久化规则
 
 - 项目相关 → 项目 docs/research/ + 更新 INDEX.md
-- 跨项目通用 → ~/.claude/memory-bank/research/ + 更新 INDEX.md
+- 跨项目通用 → 客户端的全局记忆库（如 `~/.claude/memory-bank/research/` 或 `~/.workbuddy/memory-bank/research/`）+ 更新 INDEX.md
 - 临时数据 → /tmp/（会话结束可丢弃）
 - 报告命名：YYYY-MM-DD-{主题}.md（日期前置，对齐 doc-standard 规范；通用产物如 prd/spec/test-plan 用英文；项目/主题型调研用中文）
 - 高价值开源项目克隆到 ~/projects/repos/ 并启动子代理做代码级研究

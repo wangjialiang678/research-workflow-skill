@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.0.0 — 2026-12-01
+
+### 跨客户端通用（破坏性变化）
+
+技能不再绑定 Claude Code。此前 `SKILL.md` 里写死了 `~/.claude/` 路径、`ToolSearch` / `DeferExecuteTool` 调用方式和 `subagent_type: "Researcher"`，换到 Codex 或 WorkBuddy 就断。
+
+- 全部硬编码路径改为相对引用（`workflows/`、`references/`），技能装在哪由客户端决定
+- 工具调用改为「能力描述 + 客户端映射表」，不再指定具体工具名
+- 子代理启动给出各客户端写法；**没有子代理能力时降级为主线程顺序执行**，并标注 `executed_by: 主线程`
+- `references/workbuddy-env.md` → `references/agent-env.md`：从「列本机清单」改为「怎么自查环境」，任何机器都适用
+- `scripts/check_sources.py` 扩展客户端检测：WorkBuddy / Claude Code / Cursor / Windsurf / Cline / Claude Desktop / 通用 XDG；新增 `--config` 指定非默认路径
+- 子代理定义内置于 `src/skills/research/agents/researcher.md`，技能自包含；`src/agents/` 保留一份供 Claude Code 的 agents 目录使用
+- README 重写安装段，覆盖 6 类客户端
+
+### 新增
+
+- `references/output-templates.md`、`references/field-lessons.md`、`references/github-verify.md` 入库（此前只在本地）
+- 搜索源接入的两份文档更新到 2026-09 口径：豆包搜索每月 500 次免费（旧的按套餐分级已作废）
+- `SKILL.md` 新增 Step 0 客户端映射，开工前先确认四类能力是否齐备
+
+### 保留
+
+- L1/L2/L3 分级、W1-W6 场景模板、冲突消解纪律、官方文档引用五条、否定结论需附检索过程——全部不变
+
+---
+
 ## v1.2.2 — 2026-09-13
 
 ### 子代理结论冲突消解 + 官方文档引用纪律

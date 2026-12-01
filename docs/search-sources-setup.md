@@ -1,9 +1,12 @@
 # 接入搜索与内容源 · 方法文档（给 AI Agent 看）
 
+> 本文与 [`src/skills/research/references/search-sources-setup.md`](../src/skills/research/references/search-sources-setup.md) 内容一致。主版本在技能目录内，随技能一起分发。
+
 > 本文是 **research-workflow（调研工作流）** 的配套方法文档：教 Agent 为「用户 + 自己的 Agent 环境」接入五类搜索 / 内容源。
+> **何时读**：用户在 Step 0 选择「现在接入」时；或某个源报错需要排查重配时。
 > 读者：**AI Agent**（Claude Code / Codex / WorkBuddy / Cline 等支持 MCP 的客户端）。执行者是 Agent，用户只做「机器做不了」的注册与付款。
-> 事实核验时间：2026-09。价格与免费额度以各家官网实时页面为准。
-> 配套的用户版（给真人看，含可直接复制给 AI 的开场话术）：见 [search-sources-user-guide.md](search-sources-user-guide.md)。
+> 事实核验时间：2026-09-25。价格与免费额度以各家官网实时页面为准。
+> 配套的用户版（给真人看，含可直接复制给 AI 的开场话术、"装与不装的区别"、豆包三个产品的辨析）：见 [search-sources-user-guide.md](search-sources-user-guide.md)。
 
 ---
 
@@ -55,14 +58,21 @@
 
 对每一家服务执行：
 
-1. **探测现状**
-   - 查该客户端已配置的 MCP 列表（如 `claude mcp list`、Codex/WorkBuddy 的连接器面板、或读 `~/.codex/config.toml` / `~/.workbuddy/mcp.json` / 项目 `.mcp.json`）。
-   - 已存在同名 server → 检查 env 里是否已有 Key → 已有则跑一次验证命令确认能用，然后**跳过这家**。
-   - CimiData 额外探测余额：调 `check_balance` 工具或查官网后台。
+1. **探测现状**——一条命令：
+
+   ```bash
+   python3 scripts/check_sources.py
+   ```
+
+   它扫各客户端的默认 MCP 配置位置（WorkBuddy / Claude Code / Cursor / Windsurf / Cline / 通用 XDG），并区分四种状态：已接入（ready）/ 只有 Key 但没接成 MCP（key_only，**仍然调不到**）/ 未配置（missing）。加 `--need 中文,公众号,英文` 可只问关心的能力。
+   - 已就绪的源 → 跑一次验证命令确认真能用，然后**跳过这家**
+   - CimiData 额外探测余额：调 `check_balance` 工具或查官网后台
 2. **生成待填配置**：把第 3 节对应模板中的 Key 值留空，其余写好。
 3. **把第 3 节的「用户要做」清单精简成一屏**（用用户版指南的措辞，不要贴技术文档原文），连同注册链接一起给用户，然后**停在这里等用户**。
 
 不要在同一轮把五家的注册链接一次全丢给用户。一家一家来。
+
+> ⚠️ **唯一可能要"翻墙"的环节**：多数 MCP server 的安装是从 GitHub 拉包（`npx -y github:...` / `uvx --from git+https://github.com/...`），国内网络下可能很慢或直接失败。**调 API 本身全都不需要代理**（豆包/CimiData 国内直连，Tavily/Exa API 可直连，Brave 需代理）。所以：拉包失败先查本机代理是否可用，别误判成"Key 配错了"。已配好 MCP 之后再拉包只发生在首次安装或升级时。
 
 ---
 
@@ -70,10 +80,28 @@
 
 ### 3.1 豆包搜索（火山引擎）—— 中文第一优先级
 
-- 官网/控制台：https://console.volcengine.com/search-infinity/web-search-exp （先有火山引擎账号，完成个人或企业实名认证）
-- 用户要做：① 登录火山引擎并实名 ② 在「豆包搜索」控制台开通服务 ③ 在「API Key 管理」创建 Key（`DOUBAO_SEARCH_API_KEY`；注意它不是方舟 `ARK_API_KEY`，是豆包搜索专用 Key）④ 把 Key 交给 Agent。
-- 免费额度：每火山主账号每月 500 次搜索（个人/企业认证后生效），超量按量付费；默认约 10 QPS。
-- Agent 配置（社区封装 `huashu-doubao-search`，把豆包搜索包成一个 `doubao_search` 工具，本机已验证可跑）：
+- 官方定义（逐字）：**"豆包搜索是面向大模型构建的搜索服务，通过灵活 API 形式提供多垂类、多信源搜索能力，用于补充模型训练数据截止后的最新事实、核验信息出处、获取时效性内容，提升大模型回答的知识面和可信度。"** 原名"联网搜索 / 融合信息搜索"，2026-06-22 由 Agent Plan 的联网搜索（Beta）升级而来。
+- 控制台入口：<https://console.volcengine.com/search-infinity>
+  - 创建 Key：<https://console.volcengine.com/search-infinity/api-key>
+  - 用量查询：<https://console.volcengine.com/search-infinity/web-search-interface>
+  - 官方文档：产品简介 <https://www.volcengine.com/docs/87772/2272949>、权益与 FAQ <https://www.volcengine.com/docs/82379/2301412>、AI 工具接入指南 <https://www.volcengine.com/docs/87772/2297384>
+- 用户要做：① 登录火山引擎并完成实名 ② 在「豆包搜索」控制台开通服务（**注意：是在豆包搜索控制台单独开通，不是火山方舟**）③ 创建 **豆包搜索专用 Key** ④ 把 Key 交给 Agent。
+- 免费额度：以火山引擎**主账号**为维度，**每月 500 次**（每月 1 日重置），在所有开通方式下优先消耗；超量按量后付费；默认约 10 QPS。
+  > 额度规则变更史：2026-07-01 前为按 Agent Plan 套餐分级（Small 50 / Medium 150 / Large 400 / Max 800 次）；**现行口径只有"每月 500 次"这一种**。用户若看到旧资料提到分级额度，以 500 次为准。
+- 两个版本，按调研内容选：**Global 版**覆盖全球站点、摘要长度可调（单次最多 20 条）；**Custom 版**时延更低（官方标称平均 700ms）、支持行业领域与权威分级、单次最多 50 条、**可直接返回网页正文（txt/markdown）**。国内/中文选题优先 Custom，海外选题用 Global。具体走哪版取决于所选接入方式。
+- 能力：网页搜索（标题/来源站点/URL/摘要/正文）、多模态搜图、权威来源过滤、时间范围筛选（近一天/周/月/年或自定义区间）、Query 改写（口语化问题自动改写）。
+
+**给用户解释三个"豆包"的区别**（几乎每个用户都会问）：
+
+| | 是什么 | 能否被 Agent 调用 |
+|---|---|---|
+| 豆包 App | 消费级聊天应用，自带联网搜索 | ❌ 不提供对外搜索接口 |
+| 豆包大模型（火山方舟 Doubao / Seed） | 生成/推理模型，方舟的 `ARK_API_KEY` 是给它的 | ⚠️ 只能生成，不能搜网页；模型知识有截止日期 |
+| **豆包搜索** | 独立的搜索 API 服务 | ✅ 就是这一层要装 |
+
+两把钥匙在同一个火山引擎账号下但服务不同：**方舟 Key 不能用来搜网页，必须到豆包搜索控制台单独创建。**
+
+- Agent 配置（社区封装 `huashu-doubao-search`，把豆包搜索包成一个 `doubao_search` 工具，**本机已验证可跑**）：
 
 ```json
 {
@@ -89,10 +117,14 @@
 }
 ```
 
-  - 可选「AI 增强层」（上下文压缩、多信源交叉核查）需另配 `ARK_API_KEY`（火山方舟控制台 https://console.volcengine.com/ark 创建）。不需要增强层就只填 `DOUBAO_SEARCH_API_KEY`。
+  - 官方接入方式（2026-09 新增，适合愿意用官方包的场景；需已装 `uv` / `uvx`，本机已具备）：
+    - 官方 MCP Server：`uvx --from git+https://github.com/volcengine/mcp-server#subdirectory=server/mcp_server_askecho_search_infinity mcp-server-askecho-search-infinity`，env 变量名是 `ASK_ECHO_SEARCH_INFINITY_API_KEY`（**与社区封装的 `DOUBAO_SEARCH_API_KEY` 不同名，别混用**）
+    - 官方 Skill：`npx skills add https://skills.volces.com/skills/bytedance/agentkit-samples -s byted-web-search --agent claude-code`
+    - 走 Agent Plan 套餐开通的路径还需在控制台 Harness 里打开豆包搜索抵扣开关，并使用 Agent Plan 专属 Key
+  - 可选「AI 增强层」（上下文压缩、多信源交叉核查）需另配 `ARK_API_KEY`（火山方舟控制台创建）。不需要增强层就只填搜索 Key。
   - Claude Code 一条命令装：`claude mcp add doubao-search -e DOUBAO_SEARCH_API_KEY=你的Key -- npx -y github:alchaincyf/huashu-doubao-search`
   - 项目主页：https://github.com/alchaincyf/huashu-doubao-search
-- 验证：调 `doubao_search` 工具，query 用中文（如「2026 年 AI 编程工具最新进展」），期望返回：多条结果、每条带来源名、URL、**精确到秒的发布时间**、千字级正文摘要。返回空/报错 → 检查 Key 是否在「豆包搜索」服务下创建（不是方舟）、账号是否已实名、是否触发当月 500 次上限。
+- 验证：调 `doubao_search` 工具，query 用中文（如「2026 年 AI 编程工具最新进展」），期望返回：多条结果、每条带来源名、URL、**精确到秒的发布时间**、千字级正文摘要。返回空/报错 → 依次查：Key 是否在「豆包搜索」服务下创建（不是方舟）、账号是否已实名、是否触发当月 500 次上限。
 
 ### 3.2 CimiData 次幂数据 —— 微信公众号（微信生态唯一稳定通道）
 
@@ -214,7 +246,7 @@ curl -X POST https://api.tavily.com/search \
 | 调研内容 | 首选 | 备选/降级 |
 |---|---|---|
 | 中文资讯、实体问答、时效判断 | 豆包搜索 | WebSearch |
-| 微信公众号文章/某个号动态/微信热度 | CimiData（主线程调用） | 让用户贴链接 + wechat-article-to-markdown 下载 |
+| 微信公众号文章/某个号动态/微信热度 | CimiData（主线程调用） | 让用户贴链接，用 `wechat-search-download` 的 `wx_plain.py` 直连抓正文 |
 | 英文语义搜索、找论文/博客/文档 | Exa | Tavily → Brave → WebSearch |
 | Agent 需要网页正文全文 | Tavily `tavily_extract` / Exa contents | WebFetch（易被反爬时优先前两者） |
 | 通用兜底 | WebSearch / Tavily | — |

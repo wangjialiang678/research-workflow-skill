@@ -1,32 +1,42 @@
 # 调研工作流引擎
 
-一个面向 Claude Code / Codex / Agent Skills 的结构化调研工作流。
+一套跨 Agent 客户端通用的结构化调研工作流。
 
-它把“上网查一下”拆成可复用的路由系统：先判断调研深度 L1/L2/L3，再选择调研场景 W1-W6，最后按工具优先级、来源质量和持久化规则执行。目标不是让 Agent 更会搜索，而是让 Agent 在设计、选型和实现前先系统确认：有没有现成方案、别人怎么做、风险在哪里、证据从哪里来。
+它把「上网查一下」拆成可复用的路由系统：先判断调研深度，再选择调研场景，最后按工具优先级、来源质量和持久化规则执行。目标不是让 Agent 更会搜索，而是让它在设计、选型和实现之前先系统确认：**有没有现成方案、别人怎么做、风险在哪里、证据从哪里来**。
 
-> 说明：当前设计是 **L1/L2/L3 三档调研深度 + W1-W6 六类调研场景**，不是 L1-L6。
+不绑定任何特定客户端。Claude Code、Codex、WorkBuddy、Cursor、Cline、Windsurf 都能装，装法见「安装」。
+
+```
+L1 快查 / L2 单子代理 / L3 多子代理并行  ×  W1-W6 六类调研场景
+```
+
+---
 
 ## 解决什么问题
 
-日常用 AI Agent 做开发或研究时，常见问题是：
+用 AI 做开发或研究时的常见问题：
 
-- 太快进入实现，没有先确认有没有成熟方案。
-- 技术选型只看一两个搜索结果，缺少对比和反面证据。
-- 调研结果散落在对话里，后续无法复用。
-- 复杂调研没有分工，主线程上下文被大量搜索结果淹没。
-- 不同类型的问题都用同一种搜索方式，效率和质量不稳定。
+- 太快进入实现，没有先确认有没有成熟方案
+- 技术选型只看一两个搜索结果，缺少对比和反面证据
+- 调研结果散落在对话里，后续无法复用
+- 复杂调研没有分工，主线程上下文被搜索结果淹没
+- 不同类型的问题都用同一种搜法，质量和效率都不稳定
 
-这个工作流的处理方式：
+这套流程的应对：
 
-- 简单问题快速查，直接回答。
-- 标准调研交给一个 Researcher 子代理。
-- 深度调研拆成多个方向，并行子代理执行。
-- 关键声明附来源，区分事实和推测。
-- 调研报告保存到项目或全局 research memory，并维护索引。
+| 问题 | 做法 |
+|---|---|
+| 简单问题被过度工程化 | L1 在主线程直接答，不写报告 |
+| 复杂调研一个人扛 | L2 交给子代理，L3 拆成多路并行 |
+| 结论没有出处 | 每条关键声明附来源，事实与推测分开标 |
+| 两路结论打架 | 强制回一手来源复核，不取平均、不投票 |
+| 同一件事重复调研 | 报告落盘 + 索引，开工前先查有没有做过 |
+
+---
 
 ## 快速使用
 
-确定性入口：
+确定性入口（客户端支持自定义命令时）：
 
 ```text
 /research 调研 XXX 的 YYY
@@ -40,7 +50,7 @@
 找找有没有现成开源方案
 ```
 
-触发后，Agent 会先声明调研配置：
+触发后先声明配置：
 
 ```markdown
 [MODE: RESEARCH] 调研启动
@@ -48,190 +58,113 @@
 - 工作流: W3 技术评估
 - 验证深度: 🟡
 - 时效性: 📅
-- 工具: gh CLI, Tavily, Exa, Context7
+- 工具: gh CLI、语义检索、中文搜索
 - 执行方式: 单个子代理
 ```
 
+---
+
 ## 调研分级
 
-| 级别 | 适用场景 | 执行方式 |
+| 级别 | 适用 | 执行方式 |
 |---|---|---|
-| L1 快查 | 确认用法、查配置、找文件、少量信息查询 | 主线程直接完成 |
-| L2 标准调研 | 技术选型、方案对比、GitHub 搜索、最佳实践调研 | 单个 Researcher 子代理 |
-| L3 深度调研 | 多方案对比、跨领域问题、高风险决策、需要网络和代码分析 | 多个 Researcher 子代理并行 |
+| L1 快查 | 确认用法、查配置、找文件、少量信息 | 主线程直接完成，不写报告 |
+| L2 标准调研 | 技术选型、方案对比、找开源项目、最佳实践 | 单个子代理 |
+| L3 深度调研 | 多方案对比、跨领域、高风险决策、需要网络 + 代码分析 | 多子代理并行，单批 ≤5 |
 
-默认判断规则：
+判断规则：「查一下」「确认一下」通常是 L1；「选型」「比较」「找项目」通常是 L2；「完全未知领域」「多维度对比」「高风险决策」通常是 L3。不确定默认 L2，执行中超范围可升 L3。
 
-- “查一下”“确认一下”通常是 L1。
-- “选型”“比较”“找 GitHub 项目”通常是 L2。
-- “完全未知领域”“多维度对比”“高风险决策”通常是 L3。
-- 不确定时默认 L2，执行中发现范围扩大可以升级到 L3。
+---
 
 ## W1-W6 工作流
 
-| 工作流 | 名称 | 适合的问题 | 模板 |
-|---|---|---|---|
-| W1 | 方案发现 | 有没有现成工具、开源项目、竞品或替代方案 | [W1-discovery.md](src/skills/research/workflows/W1-discovery.md) |
-| W2 | 用户洞察 | 用户在抱怨什么、真实痛点是什么 | [W2-user-insight.md](src/skills/research/workflows/W2-user-insight.md) |
-| W3 | 技术评估 | 能不能实现、怎么复用、有哪些技术路线 | [W3-tech-eval.md](src/skills/research/workflows/W3-tech-eval.md) |
-| W4 | 最佳实践 | 别人怎么做、行业内有哪些成熟做法 | [W4-best-practice.md](src/skills/research/workflows/W4-best-practice.md) |
-| W5 | 知识扩展 | 最新技术、最新技巧、近期动态 | [W5-knowledge.md](src/skills/research/workflows/W5-knowledge.md) |
-| W6 | 文献研究 | 学术上怎么看、理论依据和证据质量如何 | [W6-literature.md](src/skills/research/workflows/W6-literature.md) |
+| 工作流 | 名称 | 适合的问题 |
+|---|---|---|
+| W1 | 方案发现 | 有没有现成工具、开源项目、竞品或替代方案 |
+| W2 | 用户洞察 | 用户在抱怨什么、真实痛点是什么 |
+| W3 | 技术评估 | 能不能实现、怎么复用、有哪些技术路线 |
+| W4 | 最佳实践 | 别人怎么做、行业里有哪些成熟做法 |
+| W5 | 知识扩展 | 最新技术、最新技巧、近期动态 |
+| W6 | 文献研究 | 学术上怎么看、理论依据和证据质量如何 |
 
-复杂问题可以组合多个工作流。例如：
+复杂问题可以组合：
 
-- “这个功能该不该自研，技术上可不可行”通常组合 W1 方案发现 + W3 技术评估。
-- “评估一个产品方向有没有机会”通常组合 W1 方案发现 + W2 用户洞察 + W4 最佳实践。
-- “系统研究某个学术问题”通常使用 W6 文献研究，并按 L3 深度执行。
+- 「这个功能该不该自研、技术上可不可行」→ W1 + W3
+- 「评估一个产品方向有没有机会」→ W1 + W2 + W4
+- 「系统研究某个学术问题」→ W6，按 L3 深度
 
-## 仓库结构
-
-```text
-.
-├── src/
-│   ├── agents/
-│   │   └── researcher.md
-│   ├── contexts/
-│   │   └── research.md
-│   └── skills/
-│       └── research/
-│           ├── SKILL.md
-│           └── workflows/
-│               ├── W1-discovery.md
-│               ├── W2-user-insight.md
-│               ├── W3-tech-eval.md
-│               ├── W4-best-practice.md
-│               ├── W5-knowledge.md
-│               └── W6-literature.md
-├── docs/
-│   ├── user-guide.md
-│   ├── search-sources-setup.md        # 接入豆包搜索/CimiData/Exa/Brave/Tavily · 方法文档（给 AI 看）
-│   ├── search-sources-user-guide.md   # 接入搜索与内容源 · 用户指南（Why/How，给用户看）
-│   ├── self-audit-2026-04-19.md
-│   └── origins/
-├── archive/
-├── DESIGN.md
-├── CHANGELOG.md
-└── README.md
-```
-
-核心文件：
-
-| 文件 | 作用 |
-|---|---|
-| `src/skills/research/SKILL.md` | 主控流程：去重、分级、场景识别、派发子代理、输出 |
-| `src/skills/research/workflows/*.md` | W1-W6 六种调研场景模板 |
-| `src/contexts/research.md` | L1/L2/L3 分级、W1-W6 映射、工具路由、质量要求 |
-| `src/agents/researcher.md` | Researcher 子代理能力边界、工具优先级和输出规范 |
+---
 
 ## 安装
 
-### Claude Code
+### 通用做法
 
-复制 Skill：
-
-```bash
-mkdir -p ~/.claude/skills
-cp -R src/skills/research ~/.claude/skills/research
-```
-
-复制调研上下文：
+核心只有一步：**把 `src/skills/research/` 整个目录放进客户端的技能目录**。
 
 ```bash
-mkdir -p ~/.claude/contexts
-cp src/contexts/research.md ~/.claude/contexts/research.md
+git clone https://github.com/wangjialiang678/research-workflow-skill.git
+cp -R research-workflow-skill/src/skills/research <客户端的技能目录>/research
 ```
 
-复制 Researcher 子代理：
+目录名建议用 `research`，与 `SKILL.md` 里的 `name` 保持一致。
+
+### 各客户端的技能目录
+
+| 客户端 | 技能目录 | 附加步骤 |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/` | 另把 `src/agents/researcher.md` 拷到 `~/.claude/agents/`，让子代理可被 `subagent_type` 调用 |
+| **Codex** | `~/.agents/skills/` | 无 |
+| **WorkBuddy** | `~/.workbuddy/skills/` | 无 |
+| **Cursor / Cline / Windsurf** | 各自扩展的技能目录 | 通常无子代理能力，会降级为主线程顺序执行 |
+| **其他** | 见客户端文档 | 只要能加载 `SKILL.md` 并读到同级文件即可 |
+
+> **不要求客户端支持子代理。** 没有子代理能力时，工作流自动降级为主线程顺序执行，并在报告里标注 `executed_by: 主线程`。这是设计好的降级路径，不是残缺。
+
+### 装完自检
 
 ```bash
-mkdir -p ~/.claude/agents
-cp src/agents/researcher.md ~/.claude/agents/researcher.md
+python3 <技能目录>/research/scripts/check_sources.py
 ```
 
-然后在你的 `~/.claude/CLAUDE.md` 或项目 `CLAUDE.md` 里加入触发说明，例如：
+输出每个搜索源的就绪状态。看到「核心源全部就绪」就可以开工。只查配置，不查额度。
+
+### 让它更容易被触发（可选）
+
+如果客户端的技能不是自动触发的，把这段加进项目或全局的指令文件（`CLAUDE.md` / `AGENTS.md` / 等效文件）：
 
 ```markdown
-当任务涉及技术调研、方案对比、开源项目评估、竞品分析、行业趋势、工具选型、可行性分析、学术文献或最佳实践调研时，使用 research skill。
+当任务涉及技术调研、方案对比、开源项目评估、竞品分析、行业趋势、工具选型、
+可行性分析、学术文献或最佳实践时，使用 research skill。
 ```
 
-### Codex / 其他 Agent
+---
 
-如果你的 Agent 使用 `~/.agents/skills`：
+## 信息源接入（强烈建议）
 
-```bash
-mkdir -p ~/.agents/skills
-cp -R src/skills/research ~/.agents/skills/research
-```
+**工作流决定质量上限，信息源决定能不能摸到材料。**
 
-如果你的运行时不支持 `~/.claude/contexts/`，可以把 `src/contexts/research.md` 里的规则合入自己的 `AGENTS.md`、`CLAUDE.md` 或全局配置。关键是保留这些内容：
+不接任何源，L1-L3 照样能跑，但中文资讯、公众号、英文原文这三块会明显变弱，且每次搜到的结果不稳定。原因很简单：通用搜索抓不住藏得深的材料，而行业深度复盘大量发在公众号、海外技术社区、GitHub 里。
 
-- L1/L2/L3 调研分级。
-- W1-W6 工作流选择。
-- 调研前检查已有索引。
-- L2/L3 使用子代理。
-- 关键结论附来源。
-- 调研结果持久化。
+| 源 | 补什么 | 免费额度 |
+|---|---|---|
+| 豆包搜索（火山引擎） | 中文资讯、字节系内容、正文摘要 | 每月 500 次 |
+| CimiData | 微信公众号文章，微信生态唯一稳定通道 | 按次，充 10 元约 200 次 |
+| Tavily | 英文搜索 + 网页正文提取 | 每月 1000 次 |
+| Exa | 英文语义检索（按意思找） | 注册送 $20，每月再送 $10 |
+| Brave（可选） | 英文独立索引 | 每月约 $5，需外币卡 |
 
-## 推荐依赖
+接入分两批：**豆包 + CimiData**（中文刚需），然后 **Tavily + Exa**（英文与抓取）。Brave 没有外币卡就跳过。
 
-这个仓库本身是一套工作流规则，不强绑定某个搜索服务。但为了效果更好，推荐准备以下能力：
+细节见：
 
-- Agent Skills 支持。
-- 子代理能力，用于 L2/L3 调研。
-- `gh` CLI，用于 GitHub 项目搜索和仓库元数据查询。
-- 搜索工具，例如 Tavily、Exa、Brave Search、Baidu MCP。**豆包搜索（火山引擎官方，中文优先）、CimiData（微信公众号）等五类源的分步接入方法（含"Agent 自动配置 → 用户注册/付费 → Agent 收尾验证"的交接流程）见 [docs/search-sources-setup.md](docs/search-sources-setup.md)**，用户侧说明见 [docs/search-sources-user-guide.md](docs/search-sources-user-guide.md)。
-- 官方文档工具，例如 Context7、GitMCP、WebFetch。
-- 浏览器或网页抓取工具，例如 Playwright、Scrapling、camoufox。
-- 学术搜索能力，例如 arXiv、Semantic Scholar、Connected Papers。
+- [`references/search-sources-user-guide.md`](src/skills/research/references/search-sources-user-guide.md) — 给真人看：为什么接、装与不装差在哪、花多少钱
+- [`references/search-sources-setup.md`](src/skills/research/references/search-sources-setup.md) — 给 AI 看：各家的配置与验证命令
 
-## 典型触发示例
-
-```text
-帮我查一下有没有现成的开源方案可以做 AI 会议纪要。
-```
-
-通常触发：L2 + W1 方案发现。
-
-```text
-评估一下我们要不要用 LangGraph 做这个 Agent 工作流。
-```
-
-通常触发：L2 + W3 技术评估。
-
-```text
-调研一下别人是怎么做用户反馈收集和归因分析的。
-```
-
-通常触发：L2 + W4 最佳实践。
-
-```text
-我想了解最近半年 RAG 评估有什么新方法。
-```
-
-通常触发：L2 + W5 知识扩展。
-
-```text
-系统研究一下 AI pair programming 对开发效率的学术证据。
-```
-
-通常触发：L3 + W6 文献研究。
+---
 
 ## 输出形态
 
-L1 快查通常直接输出简短结论：
-
-```markdown
-## 调研摘要
-
-### 发现
-- ...
-
-### 建议
-...
-```
-
-L2/L3 通常输出报告路径和精炼摘要：
+L1 直接给简短结论。L2/L3 给报告路径 + 精炼摘要：
 
 ```markdown
 ## 调研摘要
@@ -252,48 +185,58 @@ L2/L3 通常输出报告路径和精炼摘要：
 ...
 ```
 
-W1 方案发现和 W3 技术评估还可以补一版 PRD 框架草案，方便从调研自然衔接到研发。
+W1 与 W3 可补一版 PRD 框架草案，方便从调研衔接到研发。
 
-## 持久化约定
+---
 
-推荐规则：
+## 持久化
 
-- 项目相关调研：保存到 `docs/research/`。
-- 跨项目通用调研：保存到 `~/.claude/memory-bank/research/`。
-- 临时数据：保存到 `/tmp/`。
-- 报告命名：`YYYY-MM-DD-{主题}.md`。
-- 索引文件：`INDEX.md`。
+- 项目相关调研 → `docs/research/`，索引 `INDEX.md`
+- 跨项目通用 → 客户端的全局记忆库（`~/.claude/memory-bank/research/`、`~/.workbuddy/memory-bank/research/` 等）
+- 命名 → `YYYY-MM-DD-{主题}.md`
 
-调研前优先查索引：
+开工前先查索引。命中已有报告时，让用户选**复用 / 刷新 / 忽略**。
+
+---
+
+## 仓库结构
 
 ```text
-docs/research/INDEX.md
-~/.claude/memory-bank/research/INDEX.md
-~/.codex/memory-bank/research/INDEX.md
+src/
+├── skills/research/
+│   ├── SKILL.md              主流程
+│   ├── workflows/            W1-W6 六份场景模板
+│   ├── references/           方法文档与实战教训
+│   ├── agents/researcher.md  子代理定义
+│   └── scripts/
+│       └── check_sources.py  信息源自检
+├── contexts/research.md      分级、场景映射、工具路由
+└── agents/researcher.md      同一份子代理定义（给 Claude Code 的 agents 目录）
+docs/                         背景材料与调研原始笔记
+archive/                      历史版本
 ```
 
-如果找到已有相关报告，推荐让用户选择：
-
-- 复用：直接引用旧报告。
-- 刷新：基于旧报告更新。
-- 忽略：重新调研。
-
-## 与旧仓库的关系
-
-这个版本是当前的源码形态。早期公开仓库保留了旧思路，但不是当前实现：
-
-- [`research-first-workflow`](https://github.com/wangjialiang678/research-first-workflow)：2026-01 的 v1，主打“调研优先”。
-- [`research-first-workflow-v2`](https://github.com/wangjialiang678/research-first-workflow-v2)：2026-01 的 v2，加入 Sub Agent 和 Memory Bank 思路。
-- 当前仓库：后续演进出的调研工作流引擎，包含 L1/L2/L3 分级、W1-W6 场景模板、Researcher 子代理、工具路由和质量要求。
+---
 
 ## 设计原则
 
-- 先调研，再设计，再实现。
-- 不重复造轮子。
-- 关键声明必须能追溯来源。
-- 高风险决策需要反面证据。
-- 调研阶段不直接进入编码实现。
-- 调研输出要能被下次复用。
+- 先调研，再设计，再实现
+- 不重复造轮子
+- 关键声明必须能追溯来源
+- 高风险决策需要反面证据
+- 调研阶段不进入编码实现
+- 输出要能被下次复用
+- **不绑定客户端**：用能力描述动作，用相对路径引用文件
+
+---
+
+## 与旧仓库的关系
+
+- [`research-first-workflow`](https://github.com/wangjialiang678/research-first-workflow)：2026-01 的 v1，主打「调研优先」
+- [`research-first-workflow-v2`](https://github.com/wangjialiang678/research-first-workflow-v2)：2026-01 的 v2，加入 Sub Agent 与 Memory Bank
+- 本仓库：后续演进的调研工作流引擎，含分级、场景模板、子代理、工具路由与质量要求。**v2.0 起改为跨客户端通用。**
+
+---
 
 ## License
 
