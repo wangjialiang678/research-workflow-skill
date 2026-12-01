@@ -77,6 +77,26 @@ SOURCES = [
         "tier": "optional",
         "why": "Google 结果 API，通用兜底，可配地区/语言",
     },
+    {
+        # 社媒内容与市场数据。调研里唯一的来源：用户在原帖/评论里怎么说的。
+        # 5 个工具（find / describe / call / read_more / account），一个端点，配置最轻。
+        "key": "dataxapi",
+        "name": "DataXAPI",
+        "server": ["dataxapi"],
+        "env": ["DATAXAPI_API_KEY"],
+        "covers": ["社媒", "口碑", "趋势", "海外"],
+        "tier": "optional",
+        "why": "21 平台内容与广告数据：小红书/抖音/B站/微博/知乎的笔记与评论、蒲公英爆款与关联词、巨量算数趋势、海外 4 大广告库。find 与 describe 不花钱，调用失败不扣费",
+    },
+    {
+        "key": "redfox",
+        "name": "红狐数据",
+        "server": ["redfox"],
+        "env": ["REDFOX_API_KEY"],
+        "covers": ["社媒", "热榜"],
+        "tier": "optional",
+        "why": "国内 8 站热榜聚合、公众号 10w+ 与原创爆款榜、11 个平台的内容与账号搜索，国内直连",
+    },
 ]
 
 MCP_CONFIG_PATHS = [

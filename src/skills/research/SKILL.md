@@ -1,7 +1,7 @@
 ---
 name: research
 description: 调研工作流引擎，跨 Agent 客户端通用。自动判断调研深度（L1 快查 / L2 单子代理 / L3 多子代理并行）与调研场景（W1-W6），按模板执行，多路结论冲突时强制回一手来源复核。当任务涉及技术选型、方案对比、可行性评估、寻找现成工具或竞品、查领域现状与新版本时触发。用户说「帮我查一下」「有没有现成的」「哪个更好」「别人怎么做的」也触发。不适用：单点事实问答（查一个版本号、一个 URL）直接用检索回答；写代码与调试切研发模式。
-version: "2.0.0"
+version: "2.1.0"
 homepage: https://github.com/wangjialiang678/research-workflow-skill
 ---
 
@@ -39,6 +39,8 @@ homepage: https://github.com/wangjialiang678/research-workflow-skill
 **MCP 工具名各客户端前缀不同**（WorkBuddy / Claude Code 是 `mcp__<server>__<tool>`）。下文只说 server 名和用途，具体工具名用你客户端的方式查。
 
 > 装完跑一次自检：`python3 scripts/check_sources.py`。它扫各客户端的 MCP 配置，告诉你哪些源已就绪、缺什么。只查配置，不查额度。
+>
+> 社媒源（DataXAPI、红狐）只有做用户洞察、竞品口碑、热点判断时才需要，不是必装。没有它们照样能跑 W1/W3/W6；W2 会缺掉「人在原帖和评论里怎么说的」这一整块，必须在报告里写明。
 
 ---
 

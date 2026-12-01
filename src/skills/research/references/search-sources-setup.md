@@ -1,6 +1,6 @@
 # 接入搜索与内容源 · 方法文档（给 AI Agent 看）
 
-> 本文是 **research-workflow（调研工作流）** 的配套方法文档：教 Agent 为「用户 + 自己的 Agent 环境」接入五类搜索 / 内容源。
+> 本文是 **research-workflow（调研工作流）** 的配套方法文档：教 Agent 为「用户 + 自己的 Agent 环境」接入七类搜索 / 内容源。
 > **何时读**：用户在 Step 0 选择「现在接入」时；或某个源报错需要排查重配时。
 > 读者：**AI Agent**（Claude Code / Codex / WorkBuddy / Cline 等支持 MCP 的客户端）。执行者是 Agent，用户只做「机器做不了」的注册与付款。
 > 事实核验时间：2026-09-25。价格与免费额度以各家官网实时页面为准。
@@ -68,13 +68,13 @@
 2. **生成待填配置**：把第 3 节对应模板中的 Key 值留空，其余写好。
 3. **把第 3 节的「用户要做」清单精简成一屏**（用用户版指南的措辞，不要贴技术文档原文），连同注册链接一起给用户，然后**停在这里等用户**。
 
-不要在同一轮把五家的注册链接一次全丢给用户。一家一家来。
+不要在同一轮把几家的注册链接一次全丢给用户。一家一家来。
 
 > ⚠️ **唯一可能要"翻墙"的环节**：多数 MCP server 的安装是从 GitHub 拉包（`npx -y github:...` / `uvx --from git+https://github.com/...`），国内网络下可能很慢或直接失败。**调 API 本身全都不需要代理**（豆包/CimiData 国内直连，Tavily/Exa API 可直连，Brave 需代理）。所以：拉包失败先查本机代理是否可用，别误判成"Key 配错了"。已配好 MCP 之后再拉包只发生在首次安装或升级时。
 
 ---
 
-## 3. 五家接入卡（每家：用户要做 / Agent 配置 / 验证 / 排查）
+## 3. 接入卡（每家：用户要做 / Agent 配置 / 验证 / 排查）
 
 ### 3.1 豆包搜索（火山引擎）—— 中文第一优先级
 
@@ -239,6 +239,82 @@ curl -X POST https://api.tavily.com/search \
 
 ---
 
+### 3.6 DataXAPI —— 社媒内容与市场数据（调研补空白的那家）
+
+前面五家解决的是「网上写了什么」。这一家解决「人在社交平台上怎么说的」——用户洞察、竞品口碑、趋势判断，只能从这类源里拿。
+
+- 官网 / 控制台：<https://dataxapi.com>。Key 前缀 `dx_`。
+- **AI 接入文档**：<https://dataxapi.com/agents.md>（专门写给 Agent 看的四步流程，中文版在页面下半部分）。让 Agent 读这个地址即可自助接入。
+- 覆盖：21 平台、254 个端点。调研常用的几类：
+  - 小红书笔记搜索与详情、抖音视频搜索、B 站 / 微博 / 知乎内容
+  - **蒲公英爆款榜与关联词**（找选题、拓词）
+  - **巨量算数**关键词指数与达人趋势
+  - **海外 4 大广告库**（Meta / Google / TikTok / LinkedIn）
+  - 微信指数、公众号低粉爆文
+- MCP 配置（Streamable HTTP，一个端点、5 个工具）：
+
+```json
+{
+  "mcpServers": {
+    "dataxapi": {
+      "type": "http",
+      "url": "https://api.dataxapi.com/mcp",
+      "headers": { "Authorization": "Bearer <你的 dx_ Key>" }
+    }
+  }
+}
+```
+
+  - Codex 用 `~/.codex/config.toml`：`[mcp_servers.dataxapi]` + `url` + `bearer_token_env_var = "DATAXAPI_API_KEY"`
+  - 有 Node 20+ 时一条命令写入：`npx dataxapi setup --client claude-code,cursor,codex`
+
+- **5 个工具，分工很清楚**：
+
+| 工具 | 做什么 | 收费 |
+|---|---|---|
+| `find` | 用大白话（中英文都行）描述需求，返回最多 5 个可用端点，带参数、价格和现成调用 | **免费** |
+| `describe` | 看 1-5 个端点的契约：参数含义与取值、返回字段、分页、价格上限、示例 | **免费** |
+| `call` | 取一页数据 | 按次/按条/按分钟，**出错不扣费** |
+| `read_more` | 读 `call` 被截断的余下部分，或换一个视图 | 免费，不重新拉取 |
+| `account` | 余额、预算、消费；单次调用的明细；按天或按能力的用量；各能力在线状态 | 免费 |
+
+- **正确用法是 `find` → `describe` → `call`**，不要猜端点名。
+- 验证：不填 Key 也能调 `account` 的 status 看各能力是否在线；填了 Key 调 `account` 的 balance 看余额。
+- 排查：`find` 说「Nothing matched word for word」不是失败——它会退回列出该平台的全部能力，从中挑一个即可。中文口语词（如「吐槽」「差评」）可能不命中词表，改用「评论」「笔记」这类平台术语更准。
+- 成本：从 \$0.0003/次起，海外主流 \$0.002，小红书/微信类 \$0.015–0.06。失败不扣费。
+
+### 3.7 红狐数据 RedFoxHub —— 热榜与爆款（补充，按需）
+
+- 官网：<https://redfox.hk>。MCP 接入说明：<https://redfox.hk/mcp>。
+- 特点：11 个平台**各一个独立 MCP server**（远程 Streamable HTTP），URL 形如 `https://mcp.redfox.hk/<平台>/mcp`，认证走 header `REDFOX_API_KEY`。
+- 调研值得配的只有四个平台：
+
+| server | URL | 为什么配 |
+|---|---|---|
+| 公众号 | `https://mcp.redfox.hk/gongzhonghao/mcp` | 16 个工具，含 10w+ 榜、原创爆款榜、综合实力榜 |
+| 小红书 | `https://mcp.redfox.hk/xiaohongshu/mcp` | 15 个工具，含每日/七日爆款笔记榜 |
+| 抖音 | `https://mcp.redfox.hk/douyin/mcp` | 16 个工具，含广域库搜索 |
+| B 站 | `https://mcp.redfox.hk/bilibili/mcp` | 8 个工具 |
+
+```json
+{
+  "mcpServers": {
+    "redfox-gongzhonghao": {
+      "url": "https://mcp.redfox.hk/gongzhonghao/mcp",
+      "headers": { "REDFOX_API_KEY": "<你的 Key>" }
+    }
+  }
+}
+```
+
+- 独家强项：**国内 8 站热榜聚合**（抖音/快手/小红书/微博/B站/知乎/头条/百度），一次拿 50 条。做「最近大家在聊什么」这类判断时最省事。
+- 成本：¥0.02–0.06/次，阶梯递减。实测一次小红书笔记搜索扣 0.4 积分。
+- **已知限制**：广域库对中小账号常返回 0 条（视频号尤其明显）。查具体某个中小号时不要指望它，改用 DataXAPI 或 TikHub。
+
+> **两家怎么分工**：要「热点和爆款榜」用红狐，国内直连、一次拿全；要「某话题下的真实内容和评论」用 DataXAPI，端点多、可按时间与排序筛、失败不扣费。两家都按次计费，没有包月，适合按需开。
+
+---
+
 ## 4. 接入后的工具路由（写进调研执行时怎么选源）
 
 | 调研内容 | 首选 | 备选/降级 |
@@ -247,6 +323,10 @@ curl -X POST https://api.tavily.com/search \
 | 微信公众号文章/某个号动态/微信热度 | CimiData（主线程调用） | 让用户贴链接，用 `wechat-search-download` 的 `wx_plain.py` 直连抓正文 |
 | 英文语义搜索、找论文/博客/文档 | Exa | Tavily → Brave → WebSearch |
 | Agent 需要网页正文全文 | Tavily `tavily_extract` / Exa contents | WebFetch（易被反爬时优先前两者） |
+| **用户在原帖/评论里怎么说的**（口碑、痛点、使用场景） | **DataXAPI**（`xiaohongshu.notes.search`、`douyin.videos.search`，再按编号取评论） | 红狐对应平台的内容搜索 |
+| **什么人在聊、话题热度多高** | **红狐热榜**（8 站一次拿 50 条） | DataXAPI `trends/*` 或巨量算数 |
+| **找爆款、拓选题** | DataXAPI 蒲公英爆款榜与关联词 | 红狐 10w+ 榜 / 小红书爆款榜 |
+| **竞品在投什么广告**（出海调研） | DataXAPI 海外 4 大广告库 | Apify 专用 Actor |
 | 通用兜底 | WebSearch / Tavily | — |
 
 已有更偏好配置（如 WorkBuddy 已装豆包搜索 MCP）时，按该环境的实测优先级执行，不必照抄此表。
